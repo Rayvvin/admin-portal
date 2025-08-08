@@ -285,14 +285,14 @@ function Home() {
     {
       title: "Orders Processed",
       value: `${orders && orders.length > 0 ? orders?.length : 0}`,
-      percentage: "+15%",
+      percentage: "+0%",
       icon: <TrendingUp sx={{ color: "var(--emerald)" }} fontSize="small" />,
       color: "var(--emerald)",
     },
     {
       title: "Monthly Revenue",
-      value: "$50000",
-      percentage: "-5%",
+      value: "£0",
+      percentage: "-0%",
       icon: (
         <TrendingDown sx={{ color: "var(--imperial-red)" }} fontSize="small" />
       ),
@@ -307,8 +307,8 @@ function Home() {
     },
     {
       title: "Monthly Views",
-      value: "522",
-      percentage: "+15%",
+      value: "0",
+      percentage: "+0%",
       icon: <Visibility sx={{ color: "var(--emerald)" }} fontSize="small" />,
       color: "var(--emerald)",
     },

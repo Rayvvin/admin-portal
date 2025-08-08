@@ -20,6 +20,7 @@ import {
   DateInput,
   FilterForm,
   SearchInput,
+  useGetIdentity,
 } from "react-admin";
 import { useMediaQuery, Fab } from "@mui/material";
 import IconEvent from "@mui/icons-material/Event";
@@ -32,11 +33,16 @@ import {
   Stack,
   Card,
   Avatar,
-  Rating
+  Rating,
 } from "@mui/material";
 import CustomerListComp from "./CustomersListComp";
 import { toTitleCase } from "../../helpers/helpers";
 import theme from "../../../theme/Theme";
+import { createClient } from "@supabase/supabase-js";
+const supabase = createClient(
+  import.meta.env.VITE_BASE_URL,
+  import.meta.env.VITE_ANON_KEY
+);
 
 const StatCard = (props) => {
   const { title, value, percentage, icon, color } = props;
@@ -123,12 +129,38 @@ const ListActions = () => {
   const listContext = useListContext();
   const refresh = useRefresh();
   const resource = useResourceContext();
+
+  const [orders, setOrders] = useState(null);
+  const [products, setProducts] = useState(null);
+  const identity = useGetIdentity();
+  const [customers, setCustomers] = useState(null);
+  const [customersCount, setCustomersCount] = useState(0);
+
+  useEffect(() => {
+    async function fetchCustomers() {
+      if (identity?.identity?.medusa_store) {
+        try {
+          let { data: customer, error } = await supabase
+            .from("customer")
+            .select("*");
+          // .eq("store_id", identity?.data?.medusa_store.id);
+          // .maybeSingle();
+
+          setCustomers(customer);
+        } catch (error) {
+          console.log(error.message);
+        }
+      }
+    }
+    fetchCustomers();
+  }, [identity]);
+
   const stats = [
     {
       title: "Total Customers",
       // value: `${orders && orders.length > 0 ? orders?.length : 0}`,
-      value: listContext.data && listContext.data.length,
-      percentage: "+36%",
+      value: `${customers && customers.length > 0 ? customers?.length : 0}`,
+      percentage: "+0%",
       icon: <TrendingUp sx={{ color: "var(--emerald)" }} fontSize="small" />,
       color: "var(--emerald)",
     },
@@ -136,16 +168,17 @@ const ListActions = () => {
       title: "Subscribed Customers",
       // value: `${orders && orders.length > 0 ? orders?.length : 0}`,
       value:
-        listContext.data &&
-        listContext.data.filter((dt) => dt.status === "fulfilled").length,
-      percentage: "+36%",
+        customers &&
+        customers.length > 0 &&
+        customers?.filter((dt) => dt.status === "subscribed").length,
+      percentage: "+0%",
       icon: <TrendingUp sx={{ color: "var(--emerald)" }} fontSize="small" />,
       color: "var(--emerald)",
     },
     {
       title: "Average Rating",
-      value: <Rating name="read-only" value={2} readOnly />,
-      percentage: "-14%",
+      value: <Rating name="read-only" value={0} readOnly />,
+      percentage: "-0%",
       icon: (
         <TrendingDown sx={{ color: "var(--imperial-red)" }} fontSize="small" />
       ),
@@ -153,8 +186,8 @@ const ListActions = () => {
     },
     {
       title: "Avg. Return Freq.",
-      value: "40%",
-      percentage: "-14%",
+      value: "0%",
+      percentage: "-0%",
       icon: (
         <TrendingDown sx={{ color: "var(--imperial-red)" }} fontSize="small" />
       ),
