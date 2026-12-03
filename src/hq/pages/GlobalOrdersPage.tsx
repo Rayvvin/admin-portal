@@ -195,7 +195,40 @@ export const GlobalOrdersPage: React.FC = () => {
         </div>
       </HqCard>
 
-      <HqCard className="overflow-hidden">
+      {/* Mobile Order Cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((o) => (
+          <HqCard key={o.id} className="p-4">
+            <div onClick={() => inspectOrder(o)} className="cursor-pointer">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm font-extrabold">#{o.display_id}</span>
+                  <HqBadge status={o.status === "canceled" ? "canceled" : o.fulfillment_status} />
+                </div>
+                <span className="text-sm font-extrabold">{formatPence(o.total_pence)}</span>
+              </div>
+              <div className="mt-2 text-xs font-bold text-[#2C7865] dark:text-[#52D1A6]">
+                {o.store_name}
+              </div>
+              <div className="mt-1 flex items-center justify-between text-xs text-[#566B65]">
+                <span className="truncate pr-2">{o.email}</span>
+                <span className="shrink-0">{formatUkDate(o.created_at)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-[#DEE6E2] pt-2 text-[11px] text-[#566B65] dark:border-[#1B3732]">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3" />
+                  {[o.shipping_city, o.shipping_postcode].filter(Boolean).join(" · ") ||
+                    "United Kingdom"}
+                </span>
+                <span className="font-bold text-[#2C7865]">Inspect →</span>
+              </div>
+            </div>
+          </HqCard>
+        ))}
+      </div>
+
+      {/* Desktop Orders Table */}
+      <HqCard className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[#DEE6E2] bg-[#F5F7F6] text-[11px] uppercase tracking-wider text-[#566B65] dark:border-[#1B3732] dark:bg-[#061311]">

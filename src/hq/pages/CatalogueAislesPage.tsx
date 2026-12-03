@@ -257,7 +257,48 @@ export const CatalogueAislesPage: React.FC = () => {
             </select>
           </HqCard>
 
-          <HqCard className="overflow-hidden">
+          {/* Mobile Produce Moderation Cards */}
+          <div className="space-y-3 md:hidden">
+            {filteredProducts.slice(0, 80).map((p) => (
+              <HqCard key={p.id} className="p-3.5">
+                <div className="flex items-start gap-3">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#DEE6E2] bg-[#F5F7F6] dark:border-[#1B3732]">
+                    {p.thumbnail ? (
+                      <img src={p.thumbnail} alt={p.title} className="h-full w-full object-cover" />
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="truncate text-sm font-bold">{p.title}</div>
+                      <span className="shrink-0 text-sm font-extrabold">
+                        {p.price_pence > 0 ? formatPence(p.price_pence) : "—"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs font-semibold text-[#2C7865] dark:text-[#52D1A6]">
+                      {p.store_name}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <HqBadge status={p.status} />
+                        <span className="font-mono text-[11px] text-[#566B65]">
+                          Qty {p.total_stock}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => togglePublish(p)}
+                        className="rounded-lg border border-[#DEE6E2] px-3 py-1 text-xs font-bold dark:border-[#1B3732]"
+                      >
+                        {p.status === "published" ? "Unpublish" : "Publish"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </HqCard>
+            ))}
+          </div>
+
+          {/* Desktop Produce Table */}
+          <HqCard className="hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[#DEE6E2] bg-[#F5F7F6] text-[11px] uppercase tracking-wider text-[#566B65] dark:border-[#1B3732] dark:bg-[#061311]">

@@ -181,75 +181,125 @@ export const PayoutsClearinghousePage: React.FC = () => {
       </div>
 
       {tab === "payouts" ? (
-        <HqCard className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#DEE6E2] bg-[#F5F7F6] text-[11px] uppercase tracking-wider text-[#566B65] dark:border-[#1B3732] dark:bg-[#061311]">
-                <tr>
-                  <th className="px-5 py-3">Reference</th>
-                  <th className="px-5 py-3">UK Shop / Merchant</th>
-                  <th className="px-5 py-3">Destination UK Bank</th>
-                  <th className="px-5 py-3">Amount (£)</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DEE6E2] dark:divide-[#1B3732]">
-                {visiblePayouts.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-xs text-[#566B65]">
-                      No GBP payout records in this view.
-                    </td>
-                  </tr>
-                ) : (
-                  visiblePayouts.map((p) => {
-                    const snap = p.bank_account_snapshot || {};
-                    return (
-                      <tr
-                        key={p.id}
-                        className="hover:bg-[#F5F7F6]/70 dark:hover:bg-white/5"
+        <>
+          {/* Mobile Stacked Payout Cards */}
+          <div className="space-y-3 md:hidden">
+            {visiblePayouts.length === 0 ? (
+              <HqCard className="p-8 text-center text-xs text-[#566B65]">
+                No GBP payout records in this view.
+              </HqCard>
+            ) : (
+              visiblePayouts.map((p) => {
+                const snap = p.bank_account_snapshot || {};
+                return (
+                  <HqCard key={p.id} className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-extrabold">
+                          {p.store_name || "UK Shop"}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#566B65]">{p.reference}</div>
+                      </div>
+                      <HqBadge status={p.status} />
+                    </div>
+                    <div className="mt-3 flex items-baseline justify-between rounded-xl bg-[#F5F7F6] px-3 py-2 dark:bg-[#061311]">
+                      <div className="text-xs text-[#566B65]">
+                        {snap.bank_name || "UK Bank"} ·{" "}
+                        <span className="font-mono">{snap.sort_code || "—"}</span>
+                      </div>
+                      <div className="text-base font-extrabold">{formatPounds(p.amount)}</div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[11px] text-[#566B65]">
+                        {formatUkDate(p.created_at)}
+                      </span>
+                      <button
+                        onClick={() => {
+                          setSelected(p);
+                          setAdminNote(p.note || "");
+                        }}
+                        className="rounded-lg bg-[#09322C] px-3.5 py-1.5 text-xs font-bold text-white dark:bg-[#2C7865]"
                       >
-                        <td className="px-5 py-3.5 font-mono text-xs font-bold">{p.reference}</td>
-                        <td className="px-5 py-3.5">
-                          <div className="font-bold">{p.store_name || "UK Shop"}</div>
-                          <div className="text-xs text-[#566B65]">{p.merchant_email}</div>
-                        </td>
-                        <td className="px-5 py-3.5 text-xs">
-                          <div className="font-semibold">{snap.bank_name || "UK Bank"}</div>
-                          <div className="font-mono text-[#566B65]">
-                            {snap.sort_code || "—"} · ••••
-                            {String(snap.account_number || "").slice(-4)}
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5 font-extrabold">
-                          {formatPounds(p.amount)}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <HqBadge status={p.status} />
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-[#566B65]">
-                          {formatUkDate(p.created_at)}
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <button
-                            onClick={() => {
-                              setSelected(p);
-                              setAdminNote(p.note || "");
-                            }}
-                            className="rounded-lg border border-[#DEE6E2] px-3 py-1.5 text-xs font-bold hover:border-[#2C7865] dark:border-[#1B3732]"
-                          >
-                            Inspect
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        Inspect &amp; Settle
+                      </button>
+                    </div>
+                  </HqCard>
+                );
+              })
+            )}
           </div>
-        </HqCard>
+
+          {/* Desktop Payouts Table */}
+          <HqCard className="hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#DEE6E2] bg-[#F5F7F6] text-[11px] uppercase tracking-wider text-[#566B65] dark:border-[#1B3732] dark:bg-[#061311]">
+                  <tr>
+                    <th className="px-5 py-3">Reference</th>
+                    <th className="px-5 py-3">UK Shop / Merchant</th>
+                    <th className="px-5 py-3">Destination UK Bank</th>
+                    <th className="px-5 py-3">Amount (£)</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DEE6E2] dark:divide-[#1B3732]">
+                  {visiblePayouts.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-12 text-center text-xs text-[#566B65]">
+                        No GBP payout records in this view.
+                      </td>
+                    </tr>
+                  ) : (
+                    visiblePayouts.map((p) => {
+                      const snap = p.bank_account_snapshot || {};
+                      return (
+                        <tr
+                          key={p.id}
+                          className="hover:bg-[#F5F7F6]/70 dark:hover:bg-white/5"
+                        >
+                          <td className="px-5 py-3.5 font-mono text-xs font-bold">{p.reference}</td>
+                          <td className="px-5 py-3.5">
+                            <div className="font-bold">{p.store_name || "UK Shop"}</div>
+                            <div className="text-xs text-[#566B65]">{p.merchant_email}</div>
+                          </td>
+                          <td className="px-5 py-3.5 text-xs">
+                            <div className="font-semibold">{snap.bank_name || "UK Bank"}</div>
+                            <div className="font-mono text-[#566B65]">
+                              {snap.sort_code || "—"} · ••••
+                              {String(snap.account_number || "").slice(-4)}
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 font-extrabold">
+                            {formatPounds(p.amount)}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <HqBadge status={p.status} />
+                          </td>
+                          <td className="px-5 py-3.5 text-xs text-[#566B65]">
+                            {formatUkDate(p.created_at)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <button
+                              onClick={() => {
+                                setSelected(p);
+                                setAdminNote(p.note || "");
+                              }}
+                              className="rounded-lg border border-[#DEE6E2] px-3 py-1.5 text-xs font-bold hover:border-[#2C7865] dark:border-[#1B3732]"
+                            >
+                              Inspect
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </HqCard>
+        </>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {banks.map((b) => (

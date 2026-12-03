@@ -205,21 +205,22 @@ export const HqShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
       {/* Main Executive Canvas */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Frosted Command Topbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#DEE6E2] bg-white/85 px-4 backdrop-blur-md dark:border-[#1B3732] dark:bg-[#0B201D]/85 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2.5 border-b border-[#DEE6E2] bg-white/85 px-3.5 backdrop-blur-md dark:border-[#1B3732] dark:bg-[#0B201D]/85 sm:gap-4 sm:px-4 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-[#09322C] hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 lg:hidden"
+              aria-label="Open HQ navigation"
+              className="shrink-0 rounded-lg p-2 text-[#09322C] hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
 
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex w-56 items-center gap-2.5 rounded-xl border border-[#DEE6E2] bg-[#F5F7F6] px-3 py-2 text-left text-xs text-[#566B65] transition hover:border-[#2C7865] dark:border-[#1B3732] dark:bg-[#061311] dark:text-[#8FA8A0] sm:w-80"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#DEE6E2] bg-[#F5F7F6] px-3 py-2 text-left text-xs text-[#566B65] transition hover:border-[#2C7865] dark:border-[#1B3732] dark:bg-[#061311] dark:text-[#8FA8A0] sm:max-w-sm"
             >
-              <Search className="h-3.5 w-3.5 text-[#2C7865] dark:text-[#52D1A6]" />
-              <span className="flex-1 truncate">Jump to UK shops, orders, payouts…</span>
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#2C7865] dark:text-[#52D1A6]" />
+              <span className="flex-1 truncate">Search UK shops, orders, payouts…</span>
               <kbd className="hidden items-center gap-0.5 rounded border border-[#DEE6E2] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold dark:border-[#1B3732] dark:bg-[#0B201D] sm:inline-flex">
                 <Command className="h-2.5 w-2.5" />K
               </kbd>
@@ -252,10 +253,75 @@ export const HqShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 pb-24 lg:px-8 lg:py-6 lg:pb-10">
           {children}
         </main>
       </div>
+
+      {/* Sticky Mobile Bottom Dock (lg:hidden) */}
+      <nav
+        aria-label="HQ Mobile Dock"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#DEE6E2] bg-white/95 px-1 pt-1.5 backdrop-blur-md safe-pb dark:border-[#1B3732] dark:bg-[#0B201D]/95 lg:hidden"
+      >
+        {[
+          { to: "/", label: "Deck", icon: LayoutGrid, end: true, badge: 0, urgent: false },
+          { to: "/shops", label: "Shops", icon: Store, end: false, badge: 0, urgent: false },
+          {
+            to: "/payouts",
+            label: "Payouts",
+            icon: Banknote,
+            end: false,
+            badge: badges.pendingPayouts,
+            urgent: true,
+          },
+          {
+            to: "/orders",
+            label: "Orders",
+            icon: ShoppingBag,
+            end: false,
+            badge: badges.unfulfilledOrders,
+            urgent: false,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              className={({ isActive }) =>
+                clsx(
+                  "relative flex min-h-[46px] flex-col items-center justify-center rounded-xl text-[10px] font-bold transition",
+                  isActive
+                    ? "bg-[#E7F4EF] text-[#09322C] dark:bg-[#13352F] dark:text-[#52D1A6]"
+                    : "text-[#566B65] dark:text-[#8FA8A0]"
+                )
+              }
+            >
+              <Icon className="mb-0.5 h-[18px] w-[18px]" />
+              <span>{tab.label}</span>
+              {tab.badge > 0 && (
+                <span
+                  className={clsx(
+                    "absolute right-2.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9px] font-extrabold text-white",
+                    tab.urgent ? "bg-[#D96B27]" : "bg-[#2C7865]"
+                  )}
+                >
+                  {tab.badge > 99 ? "99+" : tab.badge}
+                </span>
+              )}
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="flex min-h-[46px] flex-col items-center justify-center rounded-xl text-[10px] font-bold text-[#566B65] dark:text-[#8FA8A0]"
+        >
+          <Menu className="mb-0.5 h-[18px] w-[18px]" />
+          <span>More</span>
+        </button>
+      </nav>
 
       {/* ⌘K Global Command Palette Modal */}
       {paletteOpen && (

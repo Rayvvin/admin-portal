@@ -195,7 +195,57 @@ export const DirectoryUsersPage: React.FC = () => {
         </div>
       </div>
 
-      <HqCard className="overflow-hidden">
+      {/* Mobile User / Shopper Cards */}
+      <div className="space-y-3 md:hidden">
+        {tab === "merchants"
+          ? visibleUsers.map((u) => (
+              <HqCard key={u.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold">
+                      {`${u.first_name || ""} ${u.last_name || ""}`.trim() || u.email}
+                    </div>
+                    <div className="truncate text-xs text-[#566B65]">{u.email}</div>
+                  </div>
+                  <HqBadge status={u.role} />
+                </div>
+                <div className="mt-3 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#2C7865] dark:text-[#52D1A6]">
+                    {u.store_name}
+                  </span>
+                  <span className="font-mono font-bold">{formatPounds(u.gbp_balance)}</span>
+                </div>
+                {u.id !== identity?.medusaUserId && (
+                  <button
+                    onClick={() => toggleRole(u)}
+                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DEE6E2] py-2 text-xs font-bold dark:border-[#1B3732]"
+                  >
+                    <Shield className="h-3.5 w-3.5" />
+                    {u.role === "admin" ? "Set Member" : "Grant HQ Admin"}
+                  </button>
+                )}
+              </HqCard>
+            ))
+          : visibleShoppers.slice(0, 100).map((s) => (
+              <HqCard key={s.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold">{s.name}</div>
+                    <div className="truncate text-xs text-[#566B65]">{s.email}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-extrabold">
+                      {formatPence(s.total_spent_pence)}
+                    </div>
+                    <div className="text-[11px] text-[#566B65]">{s.order_count} orders</div>
+                  </div>
+                </div>
+              </HqCard>
+            ))}
+      </div>
+
+      {/* Desktop Directory Table */}
+      <HqCard className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           {tab === "merchants" ? (
             <table className="w-full text-left text-sm">

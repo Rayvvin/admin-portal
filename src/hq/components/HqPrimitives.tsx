@@ -119,22 +119,24 @@ export const HqInspectorDrawer: React.FC<{
         className="fixed inset-0 bg-[#051B18]/50 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[#DEE6E2] bg-white shadow-2xl dark:border-[#1B3732] dark:bg-[#0B201D]">
-        <div className="flex items-start justify-between border-b border-[#DEE6E2] px-6 py-4 dark:border-[#1B3732]">
-          <div>
-            <h2 className="text-lg font-bold text-[#09322C] dark:text-white">{title}</h2>
+      <div className="relative z-10 flex h-[100dvh] w-full max-w-xl flex-col border-l border-[#DEE6E2] bg-white shadow-2xl dark:border-[#1B3732] dark:bg-[#0B201D]">
+        <div className="flex items-start justify-between border-b border-[#DEE6E2] px-5 py-4 dark:border-[#1B3732] sm:px-6">
+          <div className="min-w-0 pr-3">
+            <h2 className="truncate text-lg font-bold text-[#09322C] dark:text-white">{title}</h2>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-[#566B65] dark:text-[#8FA8A0]">{subtitle}</p>
+              <p className="mt-0.5 truncate text-xs text-[#566B65] dark:text-[#8FA8A0]">{subtitle}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#566B65] hover:bg-slate-100 dark:text-[#8FA8A0] dark:hover:bg-white/10"
+            className="rounded-lg p-2 text-[#566B65] hover:bg-slate-100 dark:text-[#8FA8A0] dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
+          {children}
+        </div>
       </div>
     </div>
   );
