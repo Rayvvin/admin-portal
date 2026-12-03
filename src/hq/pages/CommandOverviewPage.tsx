@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../../supabase/SupabaseConfig";
 import { hqRequest } from "../services/hqApi";
+import { fetchEnrichedHqOrders } from "../services/orderValuation";
 import { formatPence, formatPounds, formatUkDate, safeStr } from "../constants";
 import { HqBadge, HqCard, HqPageHeader } from "../components/HqPrimitives";
 import { HqOrderRecord, HqPayoutRecord, HqStoreRecord } from "../types";
@@ -39,15 +40,9 @@ export const CommandOverviewPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [stRes, ordRes, liRes, addrRes, custRes, prodRes, hqRes] = await Promise.all([
+      const [stRes, enriched, custRes, prodRes, hqRes] = await Promise.all([
         supabase.from("store").select("*").order("created_at", { ascending: false }),
-        supabase
-          .from("order")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(300),
-        supabase.from("line_item").select("order_id, unit_price, quantity").limit(2000),
-        supabase.from("address").select("id, city, postal_code").limit(1000),
+        fetchEnrichedHqOrders(400),
         supabase.from("customer").select("id", { count: "exact", head: true }),
         supabase
           .from("product")
@@ -56,34 +51,8 @@ export const CommandOverviewPage: React.FC = () => {
         hqRequest<{ payouts?: HqPayoutRecord[] }>("/admin/superadmin/overview"),
       ]);
 
-      const storeList = (stRes.data || []) as HqStoreRecord[];
-      const storeMap = new Map(storeList.map((s) => [s.id, s.name]));
-      const addrMap = new Map((addrRes.data || []).map((a: any) => [a.id, a]));
-      const sums = new Map<string, { pence: number; qty: number }>();
-
-      for (const li of liRes.data || []) {
-        const oid = String(li.order_id || "");
-        const prev = sums.get(oid) || { pence: 0, qty: 0 };
-        prev.pence += Number(li.unit_price || 0) * Number(li.quantity || 1);
-        prev.qty += Number(li.quantity || 1);
-        sums.set(oid, prev);
-      }
-
-      const enrichedOrders: HqOrderRecord[] = (ordRes.data || []).map((o: any) => {
-        const s = sums.get(o.id) || { pence: 0, qty: 0 };
-        const addr: any = o.shipping_address_id ? addrMap.get(o.shipping_address_id) : null;
-        return {
-          ...o,
-          store_name: o.store_id ? storeMap.get(o.store_id) || "UK Shop" : "Rayvvin UK",
-          total_pence: s.pence,
-          items_count: s.qty,
-          shipping_city: addr?.city || "",
-          shipping_postcode: addr?.postal_code || "",
-        };
-      });
-
-      setStores(storeList);
-      setOrders(enrichedOrders);
+      setStores((stRes.data || []) as HqStoreRecord[]);
+      setOrders(enriched.orders);
       setPayouts(hqRes.data?.payouts || []);
       setCustomerCount(custRes.count || 0);
       setProductCount(prodRes.count || 0);
@@ -108,6 +77,12 @@ export const CommandOverviewPage: React.FC = () => {
     () => filteredOrders.reduce((sum, o) => sum + o.total_pence, 0),
     [filteredOrders]
   );
+
+  const cryptoStats = useMemo(() => {
+    const cryptoOrders = filteredOrders.filter((o) => o.is_crypto);
+    const cryptoPence = cryptoOrders.reduce((sum, o) => sum + o.total_pence, 0);
+    return { count: cryptoOrders.length, pence: cryptoPence };
+  }, [filteredOrders]);
 
   const pendingPayouts = useMemo(
     () =>
@@ -197,7 +172,12 @@ export const CommandOverviewPage: React.FC = () => {
             {formatPence(grossPence)}
           </div>
           <div className="mt-1.5 text-xs text-[#566B65] dark:text-[#8FA8A0]">
-            Across <span className="font-bold text-[#09322C] dark:text-white">{filteredOrders.length}</span> UK diaspora orders
+            Across <span className="font-bold text-[#09322C] dark:text-white">{filteredOrders.length}</span> orders
+            {cryptoStats.count > 0 && (
+              <span className="ml-1.5 inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                {cryptoStats.count} crypto ({formatPence(cryptoStats.pence)})
+              </span>
+            )}
           </div>
         </HqCard>
 

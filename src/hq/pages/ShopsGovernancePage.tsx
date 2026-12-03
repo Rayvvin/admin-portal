@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "../../supabase/SupabaseConfig";
 import { hqRequest } from "../services/hqApi";
+import { fetchEnrichedHqOrders } from "../services/orderValuation";
 import {
   formatPence,
   formatUkDate,
@@ -46,25 +47,15 @@ export const ShopsGovernancePage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [stRes, prodRes, ordRes, liRes] = await Promise.all([
+      const [stRes, prodRes, enriched] = await Promise.all([
         supabase.from("store").select("*").order("created_at", { ascending: false }),
         supabase
           .from("product")
           .select("id, store_id, status")
           .is("deleted_at", null)
           .limit(2000),
-        supabase.from("order").select("id, store_id, status").limit(2000),
-        supabase.from("line_item").select("order_id, unit_price, quantity").limit(4000),
+        fetchEnrichedHqOrders(500),
       ]);
-
-      const orderSum = new Map<string, number>();
-      for (const li of liRes.data || []) {
-        const oid = String(li.order_id || "");
-        orderSum.set(
-          oid,
-          (orderSum.get(oid) || 0) + Number(li.unit_price || 0) * Number(li.quantity || 1)
-        );
-      }
 
       const prodStats = new Map<string, { total: number; live: number }>();
       for (const p of prodRes.data || []) {
@@ -76,12 +67,12 @@ export const ShopsGovernancePage: React.FC = () => {
       }
 
       const ordStats = new Map<string, { count: number; gmv: number }>();
-      for (const o of ordRes.data || []) {
-        if (o.status === "canceled") continue;
-        const sid = String(o.store_id || "");
+      for (const o of enriched.orders) {
+        if (o.status === "canceled" || !o.store_id) continue;
+        const sid = String(o.store_id);
         const cur = ordStats.get(sid) || { count: 0, gmv: 0 };
         cur.count += 1;
-        cur.gmv += orderSum.get(o.id) || 0;
+        cur.gmv += o.total_pence || 0;
         ordStats.set(sid, cur);
       }
 

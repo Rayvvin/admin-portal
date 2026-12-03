@@ -37,6 +37,13 @@ export interface HqOrderRecord {
   shipping_postcode?: string;
   total_pence: number;
   items_count: number;
+  cart_id?: string | null;
+  payment_provider?: string;
+  tx_hash?: string | null;
+  deposit_address?: string | null;
+  invoice_url?: string | null;
+  amount_usd?: number | null;
+  is_crypto?: boolean;
   metadata?: Record<string, any>;
   created_at: string;
 }

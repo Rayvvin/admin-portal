@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, MapPin, RefreshCw, Search, Truck } from "lucide-react";
+import { Coins, Copy, ExternalLink, MapPin, RefreshCw, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../supabase/SupabaseConfig";
+import { fetchEnrichedHqOrders, formatPaymentRailLabel } from "../services/orderValuation";
 import { formatPence, formatUkDate, safeStr } from "../constants";
 import {
   HqBadge,
@@ -18,6 +19,7 @@ export const GlobalOrdersPage: React.FC = () => {
   const [query, setQuery] = useState("");
   const [shopFilter, setShopFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [railFilter, setRailFilter] = useState("all");
 
   const [selected, setSelected] = useState<HqOrderRecord | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -28,45 +30,9 @@ export const GlobalOrdersPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [ordRes, stRes, liRes, addrRes] = await Promise.all([
-        supabase
-          .from("order")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(250),
-        supabase.from("store").select("id, name").order("name"),
-        supabase.from("line_item").select("order_id, unit_price, quantity").limit(2500),
-        supabase.from("address").select("id, city, postal_code").limit(1000),
-      ]);
-
-      const stList = (stRes.data || []) as Array<{ id: string; name: string }>;
-      const stMap = new Map(stList.map((s) => [s.id, s.name]));
-      const addrMap = new Map((addrRes.data || []).map((a: any) => [a.id, a]));
-      const sums = new Map<string, { pence: number; qty: number }>();
-
-      for (const li of liRes.data || []) {
-        const oid = String(li.order_id || "");
-        const prev = sums.get(oid) || { pence: 0, qty: 0 };
-        prev.pence += Number(li.unit_price || 0) * Number(li.quantity || 1);
-        prev.qty += Number(li.quantity || 1);
-        sums.set(oid, prev);
-      }
-
-      const rows: HqOrderRecord[] = (ordRes.data || []).map((o: any) => {
-        const s = sums.get(o.id) || { pence: 0, qty: 0 };
-        const a: any = o.shipping_address_id ? addrMap.get(o.shipping_address_id) : null;
-        return {
-          ...o,
-          store_name: o.store_id ? stMap.get(o.store_id) || "UK Shop" : "Rayvvin UK",
-          total_pence: s.pence,
-          items_count: s.qty,
-          shipping_city: a?.city || "",
-          shipping_postcode: a?.postal_code || "",
-        };
-      });
-
+      const { orders: enrichedOrders, stores: stList } = await fetchEnrichedHqOrders(300);
       setStores(stList);
-      setOrders(rows);
+      setOrders(enrichedOrders);
     } finally {
       setLoading(false);
     }
@@ -80,8 +46,12 @@ export const GlobalOrdersPage: React.FC = () => {
     setSelected(order);
     setDetailLoading(true);
     try {
-      const [liRes, addrRes, fulRes] = await Promise.all([
+      const fallbackCartId = order.cart_id || order.metadata?.cart_id || null;
+      const [liRes, cartLiRes, addrRes, fulRes] = await Promise.all([
         supabase.from("line_item").select("*").eq("order_id", order.id),
+        fallbackCartId
+          ? supabase.from("line_item").select("*").eq("cart_id", fallbackCartId)
+          : Promise.resolve({ data: [] }),
         order.shipping_address_id
           ? supabase.from("address").select("*").eq("id", order.shipping_address_id).maybeSingle()
           : Promise.resolve({ data: null }),
@@ -91,7 +61,8 @@ export const GlobalOrdersPage: React.FC = () => {
           .eq("order_id", order.id)
           .order("created_at", { ascending: false }),
       ]);
-      setDetailItems(liRes.data || []);
+      const items = (liRes.data && liRes.data.length > 0 ? liRes.data : cartLiRes.data) || [];
+      setDetailItems(items);
       setDetailAddr(addrRes.data || null);
       setDetailShipments(fulRes.data || []);
     } finally {
@@ -121,17 +92,21 @@ export const GlobalOrdersPage: React.FC = () => {
     const q = query.trim().toLowerCase();
     return orders.filter((o) => {
       if (shopFilter !== "all" && o.store_id !== shopFilter) return false;
+      if (railFilter === "crypto" && !o.is_crypto) return false;
+      if (railFilter === "payhelp" && o.payment_provider !== "payhelp") return false;
+      if (railFilter === "coinpayments" && o.payment_provider !== "coinpayments") return false;
+      if (railFilter === "stripe" && o.payment_provider !== "stripe") return false;
       if (statusFilter === "to_pack" && !(o.fulfillment_status === "not_fulfilled" && o.status !== "canceled")) return false;
       if (statusFilter === "shipped" && o.fulfillment_status !== "shipped") return false;
       if (statusFilter === "completed" && o.status !== "completed") return false;
       if (statusFilter === "canceled" && o.status !== "canceled") return false;
       if (q) {
-        const hay = `#${o.display_id} ${o.email} ${o.store_name} ${o.shipping_city} ${o.shipping_postcode}`.toLowerCase();
+        const hay = `#${o.display_id} ${o.email} ${o.store_name} ${o.shipping_city} ${o.shipping_postcode} ${o.tx_hash || ""} ${o.payment_provider || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, query, shopFilter, statusFilter]);
+  }, [orders, query, shopFilter, statusFilter, railFilter]);
 
   return (
     <div>
@@ -172,6 +147,17 @@ export const GlobalOrdersPage: React.FC = () => {
             </option>
           ))}
         </select>
+        <select
+          value={railFilter}
+          onChange={(e) => setRailFilter(e.target.value)}
+          className="rounded-xl border border-[#DEE6E2] bg-[#F5F7F6] px-3 py-2 text-xs font-bold dark:border-[#1B3732] dark:bg-[#061311]"
+        >
+          <option value="all">All Payment Rails</option>
+          <option value="crypto">All Crypto (PayHelp + CoinPayments)</option>
+          <option value="payhelp">PayHelp On-Chain</option>
+          <option value="coinpayments">CoinPayments</option>
+          <option value="stripe">Stripe UK Card</option>
+        </select>
         <div className="flex flex-wrap gap-1.5">
           {[
             ["all", "All"],
@@ -201,11 +187,21 @@ export const GlobalOrdersPage: React.FC = () => {
           <HqCard key={o.id} className="p-4">
             <div onClick={() => inspectOrder(o)} className="cursor-pointer">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-mono text-sm font-extrabold">#{o.display_id}</span>
                   <HqBadge status={o.status === "canceled" ? "canceled" : o.fulfillment_status} />
+                  {o.is_crypto && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <Coins className="h-3 w-3" /> {o.payment_provider === "payhelp" ? "PayHelp" : "Crypto"}
+                    </span>
+                  )}
                 </div>
-                <span className="text-sm font-extrabold">{formatPence(o.total_pence)}</span>
+                <div className="text-right">
+                  <span className="text-sm font-extrabold">{formatPence(o.total_pence)}</span>
+                  {o.amount_usd && (
+                    <div className="font-mono text-[10px] text-[#566B65]">${o.amount_usd.toFixed(2)}</div>
+                  )}
+                </div>
               </div>
               <div className="mt-2 text-xs font-bold text-[#2C7865] dark:text-[#52D1A6]">
                 {o.store_name}
@@ -267,10 +263,21 @@ export const GlobalOrdersPage: React.FC = () => {
                     <div className="flex flex-wrap gap-1">
                       <HqBadge status={o.status === "canceled" ? "canceled" : o.fulfillment_status} />
                       <HqBadge status={o.payment_status} />
+                      {o.is_crypto && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                          <Coins className="h-3 w-3" />{" "}
+                          {o.payment_provider === "payhelp" ? "PayHelp" : "Crypto"}
+                        </span>
+                      )}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 font-extrabold">
-                    {formatPence(o.total_pence)}
+                  <td className="px-5 py-3.5">
+                    <div className="font-extrabold">{formatPence(o.total_pence)}</div>
+                    {o.amount_usd && (
+                      <div className="font-mono text-[10px] text-[#566B65]">
+                        ≈ ${o.amount_usd.toFixed(2)} USD
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-3.5 text-xs text-[#566B65]">
                     {formatUkDate(o.created_at)}
@@ -300,12 +307,71 @@ export const GlobalOrdersPage: React.FC = () => {
                 <div>
                   <div className="font-mono text-[10px] uppercase text-[#566B65]">GBP TOTAL</div>
                   <div className="text-2xl font-extrabold">{formatPence(selected.total_pence)}</div>
+                  {selected.amount_usd && (
+                    <div className="mt-0.5 font-mono text-xs text-[#566B65]">
+                      ${selected.amount_usd.toFixed(2)} USD · {formatPaymentRailLabel(selected.payment_provider)}
+                    </div>
+                  )}
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap justify-end gap-1.5">
                   <HqBadge status={selected.status === "canceled" ? "canceled" : selected.fulfillment_status} />
                   <HqBadge status={selected.payment_status} />
                 </div>
               </div>
+
+              {(selected.is_crypto || selected.tx_hash || selected.deposit_address || selected.invoice_url) && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
+                      <Coins className="h-3.5 w-3.5" />
+                      {formatPaymentRailLabel(selected.payment_provider)} Settlement
+                    </span>
+                    {selected.invoice_url && (
+                      <a
+                        href={selected.invoice_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-indigo-700 hover:underline dark:text-indigo-300"
+                      >
+                        Invoice <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  {selected.tx_hash && (
+                    <div className="mt-1.5">
+                      <div className="text-[10px] font-bold uppercase text-indigo-700/75 dark:text-indigo-300/75">
+                        Transaction Hash / Reference
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <code className="flex-1 truncate rounded bg-white/80 px-2 py-1 font-mono text-[11px] text-[#09322C] dark:bg-[#061311] dark:text-indigo-100">
+                          {selected.tx_hash}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(selected.tx_hash || "");
+                            toast.success("Transaction hash copied.");
+                          }}
+                          className="rounded-lg border border-indigo-200 bg-white p-1.5 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-[#0B201D] dark:text-indigo-200"
+                          title="Copy hash"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {selected.deposit_address && (
+                    <div className="mt-2">
+                      <div className="text-[10px] font-bold uppercase text-indigo-700/75 dark:text-indigo-300/75">
+                        Deposit Address
+                      </div>
+                      <code className="mt-0.5 block truncate rounded bg-white/80 px-2 py-1 font-mono text-[11px] text-[#09322C] dark:bg-[#061311] dark:text-indigo-100">
+                        {selected.deposit_address}
+                      </code>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#566B65]">
