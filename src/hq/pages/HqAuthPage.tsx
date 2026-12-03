@@ -101,15 +101,21 @@ export const HqAuthPage: React.FC = () => {
               </h2>
               <p className="mt-2 text-sm text-[#566B65] dark:text-[#8FA8A0]">
                 Signed in as <span className="font-semibold">{identity.email}</span> (role:{" "}
-                <span className="font-mono uppercase">{identity.role}</span>). This account does
-                not hold Rayvvin HQ Superadmin privileges.
+                <span className="font-mono uppercase">{identity.role}</span>). Rayvvin enforces
+                strict scope separation: UK Merchant accounts cannot access the HQ Control Plane.
               </p>
               <div className="mt-6 flex flex-col gap-2.5">
+                <a
+                  href="https://vendor.rayvvin.com"
+                  className="w-full rounded-xl border border-[#DEE6E2] bg-[#F5F7F6] px-4 py-2.5 text-center text-sm font-bold text-[#09322C] transition hover:border-[#2C7865] dark:border-[#1B3732] dark:bg-[#061311] dark:text-white"
+                >
+                  Go to UK Merchant Studio
+                </a>
                 <button
                   onClick={signOut}
                   className="w-full rounded-xl bg-[#09322C] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#124A42]"
                 >
-                  Sign Out &amp; Switch Account
+                  Sign Out &amp; Switch to HQ Superadmin
                 </button>
               </div>
             </div>

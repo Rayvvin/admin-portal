@@ -107,7 +107,10 @@ export async function resolveSuperAdminIdentity(authUser: {
   const meta =
     userRow?.metadata && typeof userRow.metadata === "object" ? userRow.metadata : {};
   const role = String(userRow?.role || "member").toLowerCase();
-  const isSuperAdmin = role === "admin" || meta.is_super_admin === true;
+  const isSuperAdmin =
+    role === "admin" &&
+    meta.account_scope !== "vendor" &&
+    !userRow?.store_id;
 
   const firstName =
     safeStr(userRow?.first_name) ||
